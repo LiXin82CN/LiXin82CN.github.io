@@ -1,0 +1,296 @@
+/* ==========================================================================
+   MyBlog · 站点自定义样式
+   --------------------------------------------------------------------------
+   文件位置：source/css/custom.css      构建后：/css/custom.css
+   引入方式：_config.cosmos.yml 里的  custom.css: [/css/custom.css]
+
+   为什么放在这里而不是改主题：
+   1. 装载顺序在主题 style.css 与主题生成的 :root 令牌之后，同优先级即可覆盖，
+      所以本文件【不使用 !important】。
+   2. themes/cosmos/ 是 git 仓库（v1.0.6），保持零改动才能继续 git pull 升级。
+
+   页面类型作用域（由主题 layout.ejs 输出，是唯一的隔离手段）：
+     body.is-home    封面（当前未使用）
+     body.is-index   首页列表 / 归档 / 分类 / 标签 / 搜索结果 / 404
+     body.is-post    文章详情
+     body.is-about   关于页
+   星空相关的规则全部限定在 body.is-index，文章页与关于页因此完全不受影响。
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. 纸面颗粒质感（全站；首页被星空层盖住的部分看不见）
+   用内联 SVG(feTurbulence) 生成，不产生额外网络请求。
+   强度由 SVG 内部的 opacity 控制（当前 .035，非常克制）。
+   -------------------------------------------------------------------------- */
+body {
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23grain)' opacity='.035'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* ==========================================================================
+   2. 首页 · 星空全幅背景 + 纸面板
+   --------------------------------------------------------------------------
+   结构（星空层由 _config.cosmos.yml 的 custom.body_start 注入，
+         个人栏由 custom.before_content 注入）：
+
+     body.is-index
+       ├─ .sky              position:fixed 的星空层
+       ├─ header            sticky 半透明深色玻璃顶栏
+       ├─ main              两列网格
+       │    ├─ aside.rail   左：个人信息栏（同一块玻璃）
+       │    └─ section      右：纸面板（标题 / 搜索 / 文章列表 / 分页）
+       └─ footer            深色玻璃页脚
+
+   为什么元素分两套颜色：
+     星空顶部实测亮度仅 52.6，深色墨字压上去只有 1.38:1 —— 完全看不见，
+     必须反白；但滚动时纸面板会移到顶栏下面，纯反白又会失效。
+     所以「压在星空上的元素」（顶栏、个人栏、页脚）自带一层深色玻璃，
+     浅色字在最坏情况（背后是一颗接近纯白的星点）下仍有 5.3:1；
+     而正文永远坐在不透明的纸面板上，用主题原本的深色墨字（13:1 以上）。
+   ========================================================================== */
+
+/* ---- 2.1 星空层 ---- */
+.sky { display: none; }
+body.is-index .sky {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;                 /* 落在 body 背景之上、内容之下 */
+  background: var(--night) url("/images/sky-night.webp") center top / cover no-repeat;
+}
+
+/* ---- 2.2 顶部半透明导航 ---- */
+body.is-index .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  width: min(1400px, calc(100% - 112px));   /* 与 main 对齐 */
+  min-height: 88px;
+  padding-inline: 30px;
+  border-bottom: 0;
+  border-radius: 0 0 4px 4px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  color: var(--sky-text);
+}
+body.is-index .brand,
+body.is-index .brand-title,
+body.is-index .site-nav a,
+body.is-index .icon-control { color: var(--sky-text); }
+body.is-index .site-nav a[aria-current] { color: var(--sky-text); }
+body.is-index .site-nav a::after { background: var(--sky-line); }
+body.is-index .icon-control:hover { background: rgba(255, 255, 255, .14); }
+
+/* ---- 2.3 主体两列网格 ---- */
+body.is-index main {
+  display: grid;
+  grid-template-columns: 288px minmax(0, 1fr);
+  gap: 44px;
+  align-items: start;
+  width: min(1400px, calc(100% - 112px));
+  margin-inline: auto;
+  padding-block: 34px 0;
+}
+
+/* ---- 2.4 纸面板 ----
+   覆盖 main 下所有页面根节点：.index-page（首页/归档/分类/标签详情）、
+   .taxonomy-page（分类/标签索引）、.not-found（404）、.generic-page（自定义页）。
+   `.shell` 的宽度会被这里改成 100%，宽度交由外层网格控制。 */
+body.is-index main > :is(section, article) {
+  width: 100%;
+  margin: 0;
+  padding: 10px 54px 46px;
+  background: rgba(242, 242, 240, .93);   /* 留 7% 让星空极淡地透一点 */
+  border-radius: 3px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .5);
+}
+
+/* ---- 2.5 左侧个人信息栏 ---- */
+.rail { display: none; }
+body.is-index .rail {
+  display: block;
+  position: sticky;
+  top: 122px;                  /* 让开吸顶顶栏 */
+  padding: 26px 24px 24px;
+  background: var(--glass);
+  border-radius: 3px;
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  backdrop-filter: blur(10px) saturate(1.3);
+  color: var(--sky-text);
+}
+body.is-index .rail-motto {
+  font: italic 26px/1.45 var(--serif);
+  color: var(--sky-text);
+  margin-bottom: 22px;
+}
+body.is-index .rail-avatar {
+  display: block;
+  width: 100%;
+  max-width: 132px;
+  height: auto;
+  border-radius: 2px;
+}
+/* 下侧预留：GitHub / Bilibili 链接。
+   HTML 已经在 _config.cosmos.yml 里写好，只是整块注释着；
+   解开注释后这里立刻生效，无需再改样式。 */
+body.is-index .rail-links {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  margin: 24px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid rgba(214, 228, 240, .26);
+}
+body.is-index .rail-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--sky-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 180ms;
+}
+body.is-index .rail-links a:hover { text-decoration-color: currentColor; }
+
+/* ---- 2.6 页脚 ----
+   页脚在 <main> 之外，直接压在星空上。主题给它的字色是 --muted(#5C6266)，
+   压在中调星空上算出来只有约 1.0:1 —— 等于完全看不见（这就是截图里
+   底部那一行发暗的原因）。这里和顶栏用同一块玻璃托底。 */
+body.is-index .site-footer {
+  width: min(1400px, calc(100% - 112px));
+  margin: 34px auto 30px;
+  padding: 16px 30px 18px;
+  border-top: 0;
+  border-radius: 4px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  color: var(--sky-text);
+}
+body.is-index .site-footer a,
+body.is-index .site-footer .back-top { color: var(--sky-text); }
+body.is-index .site-footer .back-top:hover { color: var(--sky-line); }
+
+/* ==========================================================================
+   3. 文章详情页
+   --------------------------------------------------------------------------
+   首页的星空不进入文章页：这里给阅读区一块比页面纸色更亮的「纸」，
+   让正文从页面背景里浮出来，形成独立的浅色阅读面。
+   结构选择器的约束（主题里这些依赖 DOM，只改表现层属性，不动它们）：
+     .article-heading 的 padding-left = --toc-width + --article-gap，
+       用来和正文列对齐 —— 面板只加整体 padding，两者在同一内容盒内，
+       对齐关系不变。
+     .highlight 内部的 table/.gutter/.line.marked、.contents a 的滚动高亮，
+       都保持原样。
+   ========================================================================== */
+body.is-post .article-page {
+  width: min(1280px, calc(100% - 112px));
+  margin-block: 40px 72px;
+  padding: 6px 60px 58px;
+  background: var(--reading);
+  border-radius: 3px;
+  box-shadow: 0 18px 46px rgba(26, 28, 30, .10);
+}
+
+/* 标题层级：h2 之间用一条细横线拉出节奏（第一个 h2 不加，避免顶到标题下） */
+body.is-post .prose h2:not(:first-child) {
+  padding-top: 30px;
+  border-top: 1px solid var(--rule);
+}
+/* 引用块：把主题的 1px 左条加粗到 3px，层级一眼可见 */
+body.is-post .prose blockquote {
+  border-left-width: 3px;
+  padding-left: 24px;
+}
+/* 代码块：在更亮的阅读面上补一道细边，边界更清楚 */
+body.is-post .prose .highlight,
+body.is-post .prose .code-block {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+/* 正文里的图片：给个圆角，与其他块元素一致 */
+body.is-post .prose img { border-radius: 3px; }
+
+/* KaTeX 块级公式的横向溢出兜底（这条是必须的，不是锦上添花）：
+   KaTeX 自己的 CSS 有 .katex-display > .katex { white-space: nowrap }，
+   长公式不会换行，会直接撑破版心、在手机上造成整页横向滚动。
+   主题原有的 .prose math[display=block] { overflow-x:auto }（style.css:303）
+   命中的是 KaTeX 输出里那份【隐藏的 MathML】（.katex-mathml），
+   管不到可见的 .katex-display，所以这里必须单独补一条。 */
+body.is-post .prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 2px;
+}
+/* 触屏上给公式一个能拖动的提示，并压细滚动条 */
+body.is-post .prose .katex-display::-webkit-scrollbar { height: 6px; }
+body.is-post .prose .katex-display::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
+
+/* ==========================================================================
+   4. 代码块 token 配色
+   审计主题 style.css 里所有硬编码颜色后，只有一个「绕过令牌、且真被渲染」
+   的暖色：L264 把代码里的字符串/属性写死成橄榄绿 #4c5d33。在冷色调里很出戏。
+   其余 token 用的都是主题自己的令牌（keyword/number -> --accent，
+   comment -> --muted），不必干预。
+   -------------------------------------------------------------------------- */
+.prose .highlight .string,
+.prose .highlight .attr { color: var(--code-string); }
+
+/* .margin-paper 目前没有任何模板引用（属死代码），但它内部同样硬编码了
+   暖褐 #554326。顺手覆盖掉，避免将来启用这个布局钩子时又冒出一个暖色。 */
+.margin-paper > p { color: var(--muted); }
+
+/* ==========================================================================
+   5. 移动端
+   900px 以下：首页主体退回单列，个人栏从左侧竖栏变成纸面板上方的横条。
+   ========================================================================== */
+@media (max-width: 900px) {
+  body.is-index main {
+    display: block;
+    width: min(100% - 40px, 720px);
+    padding-block: 20px 0;
+  }
+  body.is-index main > :is(section, article) {
+    padding: 4px 24px 32px;
+  }
+  body.is-index .rail {
+    position: static;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  body.is-index .rail-motto { font-size: 21px; margin-bottom: 14px; }
+  body.is-index .rail-avatar { width: 84px; max-width: none; }
+  body.is-index .site-header {
+    width: calc(100% - 24px);
+    padding-inline: 16px;
+    min-height: 72px;
+  }
+  body.is-index .site-footer {
+    width: calc(100% - 40px);
+    margin: 20px auto 18px;
+    padding: 14px 20px 16px;
+  }
+  body.is-post .article-page {
+    width: calc(100% - 32px);
+    margin-block: 18px 44px;
+    padding: 4px 22px 38px;
+  }
+  body.is-post .prose h2:not(:first-child) { padding-top: 24px; }
+}
+
+/* --------------------------------------------------------------------------
+   6. 移动端导航的例外
+   主题在 ≤720px 把 .site-nav 变成一个下拉层，它的底色是浅色的 --paper。
+   而上面为了让顶栏压在星空上可读，把链接改成了浅色 —— 两者叠加会导致
+   「浅字压浅底」完全看不见。这里把下拉层里的字色改回深色。
+   -------------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  body.is-index .site-nav a { color: var(--ink); }
+  body.is-index .site-nav a[aria-current] { color: var(--accent); }
+  body.is-index .site-nav a::after { background: var(--accent); }
+}
